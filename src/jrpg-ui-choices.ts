@@ -31,6 +31,8 @@ export interface ChoicesOptions<T> {
   cancelValue?: T
   /** How many ms after the options appear to ignore confirmation (protects against accidental clicks). */
   inputDelay?: number
+  /** Time to keep the confirmed touch choice visible; defaults to 0 ms. Other inputs are immediate. */
+  touchConfirmDelayMs?: number
   signal?: AbortSignal
   root?: HTMLElement
 }
@@ -91,9 +93,15 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
 
   return new Promise<T>((resolve, reject) => {
     const readyAt = performance.now() + inputDelay
+    let settled = false
+    let confirming = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let touch: { id: number, scrollTop: number } | null = null
+    let ignoreClickUntil = 0
+    const events = new AbortController()
     let index = clamp(options.initialIndex ?? 0, 0, choices.length - 1)
 
-    const select = (i: number) => {
+    const select = (i: number, scroll = true) => {
       index = i
       items.forEach((b, j) => {
         b.classList.toggle('jrpg-selected', j === i)
@@ -103,6 +111,7 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
 
       // Manual list scrolling (scrollIntoView could scroll the whole layer).
       const b = items[i]
+      if (!scroll) return
       if (b.offsetTop < list.scrollTop) list.scrollTop = b.offsetTop
       else if (b.offsetTop + b.offsetHeight > list.scrollTop + list.clientHeight) {
         list.scrollTop = b.offsetTop + b.offsetHeight - list.clientHeight
@@ -121,6 +130,8 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
     }
 
     const cleanup = () => {
+      clearTimeout(timer)
+      events.abort()
       signal?.removeEventListener('abort', onAbort)
       box.remove()
       unregisterInputTarget('choices', state)
@@ -128,10 +139,14 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
       prevFocus?.focus?.({ preventScroll: true })
     }
     const finish = (value: T) => {
+      if (settled) return
+      settled = true
       cleanup()
       resolve(value)
     }
     const abort = (reason: unknown) => {
+      if (settled) return
+      settled = true
       cleanup()
       reject(reason)
     }
@@ -139,6 +154,7 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
 
     const state: ChoicesState = {
       onAction(action) {
+        if (confirming || touch) return true
         switch (action) {
           case 'up':
             move(-1)
@@ -159,14 +175,54 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
     }
 
     items.forEach((btn, i) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (event) => {
+        if (confirming || settled || performance.now() < ignoreClickUntil || (event as PointerEvent).pointerType === 'touch') return
         if (performance.now() >= readyAt && !choices[i].disabled) finish(choices[i].value)
       })
-      // Highlight on hover for mouse only; touch selects immediately via click.
+      // Mouse hover remains independent of touch tracking.
       btn.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'mouse' && !choices[i].disabled) select(i)
+        if (!confirming && !touch && e.pointerType === 'mouse' && !choices[i].disabled) select(i)
       })
     })
+
+    // Let native vertical panning cancel a gesture rather than confirming after scrolling.
+    const hitChoice = (event: PointerEvent): number => {
+      const target = document.elementFromPoint(event.clientX, event.clientY)
+      return items.findIndex(item => item === target || (target !== null && item.contains(target)))
+    }
+    box.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' || touch || confirming || settled) return
+      ignoreClickUntil = performance.now() + 1000
+      if (!event.isPrimary) return
+      touch = { id: event.pointerId, scrollTop: list.scrollTop }
+      const selected = hitChoice(event)
+      if (selected >= 0 && !choices[selected].disabled) select(selected, false)
+    }, { signal: events.signal })
+    document.addEventListener('pointermove', event => {
+      if (event.pointerId !== touch?.id || confirming) return
+      const selected = hitChoice(event)
+      if (selected >= 0 && !choices[selected].disabled) select(selected, false)
+    }, { signal: events.signal })
+    document.addEventListener('pointerup', event => {
+      if (event.pointerId !== touch?.id) return
+      const scrolled = Math.abs(list.scrollTop - touch.scrollTop) > 1
+      touch = null
+      ignoreClickUntil = performance.now() + 1000
+      const selected = hitChoice(event)
+      if (scrolled || selected < 0 || choices[selected].disabled || performance.now() < readyAt) return
+      select(selected, false)
+      confirming = true
+      box.classList.add('jrpg-confirming')
+      list.setAttribute('aria-busy', 'true')
+      const delay = options.touchConfirmDelayMs ?? 0
+      if (delay > 0 && Number.isFinite(delay)) timer = setTimeout(() => finish(choices[selected].value), delay)
+      else finish(choices[selected].value)
+    }, { signal: events.signal })
+    document.addEventListener('pointercancel', event => {
+      if (event.pointerId !== touch?.id) return
+      touch = null
+      ignoreClickUntil = performance.now() + 1000
+    }, { signal: events.signal })
 
     choicesState = state
     registerInputTarget('choices', state)

@@ -104,6 +104,7 @@ function typewrite(
   pauses: Record<string, number>,
   onChar: BubbleOptions['onChar'],
   onDone: () => void,
+  onProgress: (shown: number) => void,
 ): Typewriter {
   let shown = 0
   let raf = 0
@@ -120,6 +121,7 @@ function typewrite(
   const skip = () => {
     if (stopped) return
     for (; shown < chars.length; shown++) reveal(shown)
+    onProgress(shown)
     finish()
   }
   const stop = () => {
@@ -140,6 +142,7 @@ function typewrite(
     // After the tab wakes from sleep, do not catch up with an avalanche of letters.
     if (!nextAt || now - nextAt > 250) nextAt = now
 
+    const previousShown = shown
     while (shown < chars.length && now >= nextAt) {
       const c = chars[shown]
       reveal(shown)
@@ -150,6 +153,7 @@ function typewrite(
       }
     }
 
+    if (shown !== previousShown) onProgress(shown)
     if (shown >= chars.length) finish()
     else raf = requestAnimationFrame(tick)
   }
@@ -165,7 +169,7 @@ function typewrite(
 /**
  * Shows a bubble with text typed character by character.
  *
- * The first confirmation while typing reveals the whole text; the next one ends the line.
+ * Confirmation pages through revealed overflow before revealing remaining text or ending the line.
  * After the Promise resolves the bubble stays on screen until you call
  * hideBubble() or show another bubble.
  */
@@ -234,12 +238,20 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
   el.append(sr, tail, next)
   layer.append(el)
 
-  // The arrow is a scroll hint, so it only appears once typing is done and
-  // there is still content below the visible part of the text.
+  // Hidden characters reserve layout space. Only revealed lines should trigger the hint.
+  let revealedBottom = 0
   const isScrollable = () => textEl.scrollHeight > textEl.clientHeight + 1
   const hasMoreBelow = () => textEl.scrollHeight - textEl.scrollTop > textEl.clientHeight + 1
   const updateScrollState = () => {
-    el.classList.toggle('jrpg-scroll', el.classList.contains('jrpg-done') && hasMoreBelow())
+    const reachedBottom = revealedBottom >= textEl.scrollTop + textEl.clientHeight - 1
+    el.classList.toggle('jrpg-scroll', reachedBottom && hasMoreBelow())
+  }
+  const updateRevealedText = (shown: number): void => {
+    const rect = spans[shown - 1]?.getBoundingClientRect()
+    if (rect && rect.height > 0) {
+      revealedBottom = rect.bottom - textEl.getBoundingClientRect().top + textEl.scrollTop
+    }
+    updateScrollState()
   }
   textEl.addEventListener('scroll', updateScrollState, { passive: true })
   // A tap on scrollable text is meant for scrolling, not for advancing the dialog.
@@ -282,7 +294,11 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
     let typing = true
     let waiting = false
     let tw: Typewriter | null = null
-    const ro = anchor && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => place()) : null
+    let shownCharacters = 0
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      place()
+      updateRevealedText(shownCharacters)
+    }) : null
 
     const cleanup = () => {
       tw?.stop()
@@ -300,12 +316,17 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
     const state: BubbleState = {
       onAction(action) {
         if (action === 'up' || action === 'down') {
-          if (typing || !isScrollable()) return false
+          if (!isScrollable()) return false
           textEl.scrollTop += (action === 'down' ? 1 : -1) * textEl.clientHeight * 0.8
           updateScrollState()
           return true
         }
         if (action !== 'confirm') return false
+        if (hasMoreBelow() && (!typing || revealedBottom > textEl.scrollTop + textEl.clientHeight - 1)) {
+          textEl.scrollTop += textEl.clientHeight * 0.8
+          updateScrollState()
+          return true
+        }
         if (typing) {
           tw?.skip()
           return true
@@ -342,6 +363,9 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
       } else {
         resolve()
       }
+    }, shown => {
+      shownCharacters = shown
+      updateRevealedText(shown)
     })
   })
 }

@@ -47,3 +47,20 @@ Without `avatar`, the existing layout is preserved. Failed images are removed wh
 - Use `@param name - description`, `@returns`, `@throws`, `@typeParam`, and `@remarks` where useful. Do not repeat TypeScript types with JSDoc `{Type}` annotations. Keep comments accurate when changing code.
 - Explain non-obvious algorithms, lifecycle requirements, and design decisions with concise comments. Avoid comments that merely restate straightforward code.
 
+## Touch answer selection (0.4.0)
+
+`showChoices()` uses `PointerEvent.pointerType`, not device detection. Touch down highlights an enabled answer; moving the finger updates the highlight. Releasing over an enabled answer confirms it. Release outside, pointer cancellation and native list scrolling do not confirm. Mouse clicks and keyboard/gamepad input keep their immediate behavior.
+
+```ts
+const answer = await showChoices(choices, {
+  position: 'bottom-center',
+  touchConfirmDelayMs: 500,
+  signal: controller.signal,
+})
+```
+
+`touchConfirmDelayMs` defaults to 0. It keeps the confirmed touch answer highlighted before resolving the promise and removing the panel. During this interval other input is consumed; abort or replacement still removes the panel immediately and rejects with AbortError. The opening `inputDelay` remains separate. Scrollable lists use native vertical panning, which can cancel touch tracking; a scroll gesture must end before a new selection gesture.
+
+## Long speech and scrolling
+
+The scroll hint appears during typing as soon as the revealed text reaches the lower edge and more content exists below. Hidden characters reserve layout space but do not trigger the hint on their own. Confirm pages down by 80% of the text area's height before it can acknowledge the speech. Once the current page catches up with typing, confirm reveals the remaining text; subsequent confirmations page to the bottom before ending the line. Up/down can scroll during typing too. Resizing re-evaluates the hint without restarting the line.
