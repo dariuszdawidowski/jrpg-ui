@@ -31,7 +31,7 @@ export interface ChoicesOptions<T> {
   cancelValue?: T
   /** How many ms after the options appear to ignore confirmation (protects against accidental clicks). */
   inputDelay?: number
-  /** Time to keep the confirmed touch choice visible; defaults to 0 ms. Other inputs are immediate. */
+  /** Feedback delay after a quick touch tap; defaults to 0 ms. Holds lasting at least this long and other inputs confirm immediately. */
   touchConfirmDelayMs?: number
   signal?: AbortSignal
   root?: HTMLElement
@@ -96,7 +96,7 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
     let settled = false
     let confirming = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    let touch: { id: number, scrollTop: number } | null = null
+    let touch: { id: number, scrollTop: number, startedAt: number } | null = null
     let ignoreClickUntil = 0
     const events = new AbortController()
     let index = clamp(options.initialIndex ?? 0, 0, choices.length - 1)
@@ -194,7 +194,7 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
       if (event.pointerType !== 'touch' || touch || confirming || settled) return
       ignoreClickUntil = performance.now() + 1000
       if (!event.isPrimary) return
-      touch = { id: event.pointerId, scrollTop: list.scrollTop }
+      touch = { id: event.pointerId, scrollTop: list.scrollTop, startedAt: performance.now() }
       const selected = hitChoice(event)
       if (selected >= 0 && !choices[selected].disabled) select(selected, false)
     }, { signal: events.signal })
@@ -205,6 +205,7 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
     }, { signal: events.signal })
     document.addEventListener('pointerup', event => {
       if (event.pointerId !== touch?.id) return
+      const heldMs = performance.now() - touch.startedAt
       const scrolled = Math.abs(list.scrollTop - touch.scrollTop) > 1
       touch = null
       ignoreClickUntil = performance.now() + 1000
@@ -215,7 +216,7 @@ export function showChoices<T>(choices: Choice<T>[], options: ChoicesOptions<T> 
       box.classList.add('jrpg-confirming')
       list.setAttribute('aria-busy', 'true')
       const delay = options.touchConfirmDelayMs ?? 0
-      if (delay > 0 && Number.isFinite(delay)) timer = setTimeout(() => finish(choices[selected].value), delay)
+      if (delay > 0 && Number.isFinite(delay) && heldMs < delay) timer = setTimeout(() => finish(choices[selected].value), delay)
       else finish(choices[selected].value)
     }, { signal: events.signal })
     document.addEventListener('pointercancel', event => {
