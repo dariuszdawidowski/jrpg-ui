@@ -12,6 +12,7 @@ import {
   getConfig,
   getLayer,
   registerInputTarget,
+  sendInput,
   unregisterInputTarget,
 } from './jrpg-ui'
 import type { Action } from './jrpg-ui'
@@ -254,11 +255,6 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
     updateScrollState()
   }
   textEl.addEventListener('scroll', updateScrollState, { passive: true })
-  // A tap on scrollable text is meant for scrolling, not for advancing the dialog.
-  textEl.addEventListener('pointerdown', (event) => {
-    if (isScrollable()) event.stopPropagation()
-  })
-
   // ── Positioning: once at startup and when the layer is resized ──
   const place = () => {
     if (!anchor) return
@@ -294,6 +290,7 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
     let typing = true
     let waiting = false
     let tw: Typewriter | null = null
+    const pointerEvents = new AbortController()
     let shownCharacters = 0
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
       place()
@@ -301,6 +298,7 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
     }) : null
 
     const cleanup = () => {
+      pointerEvents.abort()
       tw?.stop()
       ro?.disconnect()
       signal?.removeEventListener('abort', onAbort)
@@ -345,6 +343,30 @@ export async function showBubble(text: string, options: BubbleOptions = {}): Pro
         resolve()
       },
     }
+
+    // Confirm only a stationary release; native panning and cancelled gestures never advance.
+    let pointer: { id: number, x: number, y: number, scrollTop: number, moved: boolean } | null = null
+    el.addEventListener('pointerdown', event => {
+      event.stopPropagation() // The document router must not also confirm on down.
+      if (event.button !== 0 || !event.isPrimary || pointer) return
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, scrollTop: textEl.scrollTop, moved: false }
+    }, { signal: pointerEvents.signal })
+    document.addEventListener('pointermove', event => {
+      if (event.pointerId !== pointer?.id) return
+      if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 8) pointer.moved = true
+    }, { signal: pointerEvents.signal })
+    document.addEventListener('pointercancel', event => {
+      if (event.pointerId === pointer?.id) pointer = null
+    }, { signal: pointerEvents.signal })
+    document.addEventListener('pointerup', event => {
+      if (event.pointerId !== pointer?.id) return
+      const gesture = pointer
+      pointer = null
+      const target = document.elementFromPoint(event.clientX, event.clientY)
+      if (!gesture.moved && Math.abs(gesture.scrollTop - textEl.scrollTop) <= 1 && target && el.contains(target)) {
+        sendInput('confirm')
+      }
+    }, { signal: pointerEvents.signal })
 
     bubbleState = state
     registerInputTarget('bubble', state)

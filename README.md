@@ -64,3 +64,5 @@ const answer = await showChoices(choices, {
 ## Long speech and scrolling
 
 The scroll hint appears during typing as soon as the revealed text reaches the lower edge and more content exists below. Hidden characters reserve layout space but do not trigger the hint on their own. Confirm pages down by 80% of the text area's height before it can acknowledge the speech. Once the current page catches up with typing, confirm reveals the remaining text; subsequent confirmations page to the bottom before ending the line. Up/down can scroll during typing too. Resizing re-evaluates the hint without restarting the line.
+
+Clicks and stationary taps anywhere inside a speech bubble use the same confirmation/page-down behavior as the keyboard, on pointer release. Dragging, native scrolling, releasing outside, and pointer cancellation do not confirm.

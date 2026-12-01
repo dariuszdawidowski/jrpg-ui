@@ -15,6 +15,7 @@
 /* ── Bubble ────────────────────────────────────────────────────────── */
 
 .jrpg-bubble {
+  pointer-events: auto;
   position: absolute;
   left: 0;
   top: 0;
