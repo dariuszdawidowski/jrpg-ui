@@ -50,10 +50,9 @@ export function showWindow(content: HTMLElement, options: WindowOptions): Window
   heading.className = 'jrpg-window-title'
   heading.textContent = title
   const closeButton = document.createElement('button')
-  closeButton.className = 'jrpg-window-close'
+  closeButton.className = 'jrpg-button jrpg-window-close'
   closeButton.type = 'button'
   closeButton.setAttribute('aria-label', closeLabel)
-  closeButton.textContent = '×'
   header.append(heading, closeButton)
   const body = document.createElement('div')
   body.className = 'jrpg-window-content'

@@ -50,20 +50,27 @@
   overflow-wrap: anywhere;
 }
 
-.jrpg-window-close {
+.jrpg-button.jrpg-window-close {
+  display: grid;
+  place-items: center;
   flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  border: 2px solid #aa774c;
-  background: #302544;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  inline-size: 44px;
+  padding: 0;
 }
 
-.jrpg-window-close:focus-visible {
-  outline: 2px solid var(--jrpg-accent);
-  outline-offset: -4px;
+.jrpg-window-close::before {
+  content: '';
+  width: 2px;
+  height: 2px;
+  background: currentColor;
+  box-shadow:
+    -6px -6px, -4px -6px, 4px -6px, 6px -6px,
+    -4px -4px, -2px -4px, 2px -4px, 4px -4px,
+    -2px -2px, 0 -2px, 2px -2px,
+    -2px 0, 2px 0,
+    -2px 2px, 0 2px, 2px 2px,
+    -4px 4px, -2px 4px, 2px 4px, 4px 4px,
+    -6px 6px, -4px 6px, 4px 6px, 6px 6px;
 }
 
 .jrpg-window-content {
