@@ -1,0 +1,74 @@
+.jrpg-window {
+  --jrpg-window-clearance: 12px;
+  position: fixed;
+  inset: max(var(--jrpg-window-clearance), env(safe-area-inset-top, 0px))
+    max(var(--jrpg-window-clearance), env(safe-area-inset-right, 0px))
+    max(var(--jrpg-window-clearance), env(safe-area-inset-bottom, 0px))
+    max(var(--jrpg-window-clearance), env(safe-area-inset-left, 0px));
+  margin: auto;
+  box-sizing: border-box;
+  max-width: calc(100dvw
+    - max(var(--jrpg-window-clearance), env(safe-area-inset-left, 0px))
+    - max(var(--jrpg-window-clearance), env(safe-area-inset-right, 0px)));
+  max-height: calc(100dvh
+    - max(var(--jrpg-window-clearance), env(safe-area-inset-top, 0px))
+    - max(var(--jrpg-window-clearance), env(safe-area-inset-bottom, 0px)));
+  padding: 0;
+  border: 14px solid transparent;
+  border-image: var(--jrpg-window-frame, url('./jrpg-ui-window-frame.png')) 7 fill stretch;
+  background: transparent;
+  image-rendering: pixelated;
+  color: var(--jrpg-text);
+  font: inherit;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.jrpg-window[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.jrpg-window::backdrop {
+  background: var(--jrpg-window-backdrop, rgb(9 7 19 / 70%));
+}
+
+.jrpg-window-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 8px;
+  border-bottom: 2px solid #5d4f77;
+}
+
+.jrpg-window-title {
+  margin: 0;
+  font-size: 1em;
+  line-height: 1.4;
+  color: var(--jrpg-accent);
+  overflow-wrap: anywhere;
+}
+
+.jrpg-window-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 2px solid #aa774c;
+  background: #302544;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.jrpg-window-close:focus-visible {
+  outline: 2px solid var(--jrpg-accent);
+  outline-offset: -4px;
+}
+
+.jrpg-window-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  user-select: text;
+}

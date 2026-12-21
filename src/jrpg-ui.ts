@@ -64,16 +64,17 @@ export interface InputTarget {
   onAction(action: Action): boolean
 }
 
-export type DialogKind = 'bubble' | 'choices'
+export type DialogKind = 'bubble' | 'choices' | 'window'
 
 const targets: Record<DialogKind, InputTarget | null> = {
   bubble: null,
   choices: null,
+  window: null,
 }
 
 /**
  * Registers the active widget as the receiver for input actions.
- * Choices take priority over bubbles when both are registered.
+ * Modal windows take priority over choices, then speech bubbles.
  */
 export function registerInputTarget(kind: DialogKind, target: InputTarget): void {
   targets[kind] = target
@@ -89,9 +90,9 @@ export function unregisterInputTarget(kind: DialogKind, target: InputTarget): vo
   if (targets[kind] === target) targets[kind] = null
 }
 
-/** Whether any bubble or choice is currently visible (e.g. to block game input). */
+/** Whether any dialog widget is currently visible (e.g. to block game input). */
 export function isDialogVisible(): boolean {
-  return targets.bubble !== null || targets.choices !== null
+  return targets.bubble !== null || targets.choices !== null || targets.window !== null
 }
 
 /**
@@ -100,7 +101,7 @@ export function isDialogVisible(): boolean {
  * Returns true if the action was consumed.
  */
 export function sendInput(action: Action): boolean {
-  const target = targets.choices ?? targets.bubble
+  const target = targets.window ?? targets.choices ?? targets.bubble
   return target ? target.onAction(action) : false
 }
 
@@ -120,6 +121,8 @@ export function ensureInputListeners(): void {
   listening = true
 
   document.addEventListener('keydown', (e) => {
+    // Let the native modal and its controls handle keyboard input.
+    if (targets.window) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const action = keyToAction(e.key)
     if (!action) return
@@ -130,7 +133,7 @@ export function ensureInputListeners(): void {
 
   document.addEventListener('pointerdown', (e) => {
     // While choices are visible, their buttons handle clicks (the click event).
-    if (e.button !== 0 || targets.choices) return
+    if (e.button !== 0 || targets.window || targets.choices) return
     sendInput('confirm')
   })
 }

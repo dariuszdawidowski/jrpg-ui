@@ -1,4 +1,4 @@
-import { configure, createMarker, showBubble, showChoices } from '../src/index'
+import { configure, createMarker, showBubble, showChoices, showWindow } from '../src/index'
 
 const game = document.querySelector<HTMLElement>('#game')
 if (!game) throw new Error('Playground: missing #game container')
@@ -53,6 +53,23 @@ const LONG_TEXT = [
   'You feel, more than hear, something breathing in the dark.',
   'Then the candle goes out, and the breathing stops.',
 ].join('\n')
+
+document.querySelector('#window-small')?.addEventListener('click', () => {
+  const items = document.createElement('ul')
+  for (const name of ['Map', 'House key', 'Cassette']) {
+    const item = document.createElement('li')
+    item.textContent = name
+    items.append(item)
+  }
+  showWindow(items, { title: 'Items', width: 280, height: 224 })
+})
+
+document.querySelector('#window-wide')?.addEventListener('click', () => {
+  const journal = document.createElement('pre')
+  journal.style.whiteSpace = 'pre-wrap'
+  journal.textContent = LONG_TEXT
+  showWindow(journal, { title: 'Journal', width: 560, height: 320 })
+})
 
 document.querySelector('#bubble-short')?.addEventListener('click', () => {
   run(

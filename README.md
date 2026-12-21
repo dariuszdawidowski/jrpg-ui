@@ -102,3 +102,46 @@ Provide localized, character-specific accessible labels where available.
 Set `--jrpg-marker-size`, `--jrpg-marker-gap`, `--jrpg-marker-font-size`,
 `--jrpg-marker-bg`, `--jrpg-marker-border`, `--jrpg-marker-text`, or
 `--jrpg-marker-quest` on the UI layer to customize their appearance.
+
+## Modal windows
+
+`showWindow()` opens a centered JRPG-style menu with a pixel-art nine-slice
+frame. Supply an HTML element and the initial outer dimensions in CSS pixels.
+The window fits within the viewport and its safe areas, and overflowing content
+scrolls inside the frame.
+
+```ts
+import { showWindow } from 'jrpg-ui'
+import 'jrpg-ui/style.css'
+
+const inventory = document.createElement('p')
+inventory.textContent = 'House key'
+const menu = showWindow(inventory, { title: 'Items', width: 320, height: 240 })
+await menu.closed
+```
+
+The window takes ownership of the supplied element. Close it with the built-in
+button, Escape, `sendInput('cancel')`, or the returned `close()` method. Opening
+another window closes the previous one. The native modal isolates focus and
+pointer input from the rest of the page. Game loops should use
+`isDialogVisible()` to pause gameplay controls.
+
+Override `--jrpg-window-backdrop` to change the dimming color or
+`--jrpg-window-frame` to supply another 9-slice image with 7-pixel slices.
+
+## 9-slice buttons
+
+Add `jrpg-button` to a native button after importing `jrpg-ui/style.css`.
+The frame scales to the label or an explicit CSS size. Standard button
+interaction, keyboard focus, form behavior and the `disabled` attribute
+are handled by the browser.
+
+```html
+<button type="button" class="jrpg-button">Items</button>
+<button type="button" class="jrpg-button" disabled>Equipment</button>
+```
+
+Set `--jrpg-button-bg`, `--jrpg-button-hover-bg`, `--jrpg-button-active-bg`,
+`--jrpg-button-text`, or `--jrpg-button-focus` to theme the button. Override
+`--jrpg-button-frame` to supply another image with 4-pixel slices and a
+transparent center.
