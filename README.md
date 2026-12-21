@@ -68,3 +68,37 @@ The scroll hint appears during typing as soon as the revealed text reaches the l
 Clicks and stationary taps anywhere inside a speech bubble use the same confirmation/page-down behavior as the keyboard, on pointer release. Dragging, native scrolling, releasing outside, and pointer cancellation do not confirm.
 
 Since 0.5.2, touchConfirmDelayMs applies only to quick taps. Holding for at least that duration already provides visual feedback, so release confirms immediately.
+
+## Character markers
+
+`createMarker()` adds a passive DOM bubble above a character. The built-in
+symbols are `…` for `talk`, `!` for `quest-available`, and `?` for
+`quest-turn-in`. Import `jrpg-ui/style.css` as usual.
+
+```ts
+const marker = createMarker('quest-available', {
+  anchor: { x: 120, y: 80 },
+  label: 'Ela has a quest',
+})
+
+marker.setAnchor({ x: 140, y: 80 })
+marker.setKind('quest-turn-in', 'Turn in a quest to Ela')
+marker.setAnchor(null)
+marker.remove()
+```
+
+Create one marker per character and pass either an element or the character's
+head position in CSS pixels relative to the UI layer. Call `setAnchor()` after
+the character, camera, or viewport moves. For canvas games, project using the
+current camera and convert to CSS pixels before updating the marker. Pass
+`null` to hide it temporarily, for example during dialogue or when the
+character leaves view. Call `remove()` during scene cleanup.
+
+The host chooses the kind from game state. If several interactions are available
+for one character, a useful priority is quest turn-in, then new quest, then talk.
+Markers let pointer input pass through and leave dialogue input routing intact.
+Provide localized, character-specific accessible labels where available.
+
+Set `--jrpg-marker-size`, `--jrpg-marker-gap`, `--jrpg-marker-font-size`,
+`--jrpg-marker-bg`, `--jrpg-marker-border`, `--jrpg-marker-text`, or
+`--jrpg-marker-quest` on the UI layer to customize their appearance.

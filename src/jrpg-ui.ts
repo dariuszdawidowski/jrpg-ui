@@ -157,6 +157,23 @@ export function div(className: string, text?: string): HTMLDivElement {
   return el
 }
 
+/** A DOM element or a point in layer-relative CSS pixels. */
+export type Anchor = HTMLElement | { x: number; y: number }
+
+/** Resolves the center and vertical edges of an anchor in layer coordinates. */
+export function resolveAnchor(anchor: Anchor, layer: HTMLElement): { x: number; yTop: number; yBottom: number } {
+  if (!(anchor instanceof HTMLElement)) return { x: anchor.x, yTop: anchor.y, yBottom: anchor.y }
+  const rect = anchor.getBoundingClientRect()
+  const layerRect = layer.getBoundingClientRect()
+  // Undo the container's transform scale to recover local CSS pixels.
+  const scale = (layer.offsetWidth && layerRect.width / layer.offsetWidth) || 1
+  return {
+    x: (rect.left + rect.width / 2 - layerRect.left) / scale,
+    yTop: (rect.top - layerRect.top) / scale,
+    yBottom: (rect.bottom - layerRect.top) / scale,
+  }
+}
+
 /** UI layer inside the container (created on first use). */
 export function getLayer(rootOpt?: HTMLElement): HTMLElement {
   const root = rootOpt ?? config.root ?? document.body

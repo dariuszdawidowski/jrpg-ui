@@ -1,9 +1,37 @@
-import { configure, showBubble, showChoices } from '../src/index'
+import { configure, createMarker, showBubble, showChoices } from '../src/index'
 
 const game = document.querySelector<HTMLElement>('#game')
 if (!game) throw new Error('Playground: missing #game container')
 
 configure({ root: game, cps: 35 })
+
+const jordan = document.querySelector<HTMLElement>('#marker-talk')
+const ela = document.querySelector<HTMLElement>('#marker-quest')
+const sam = document.querySelector<HTMLElement>('#marker-turn-in')
+const position = document.querySelector<HTMLInputElement>('#marker-position')
+if (jordan && ela && sam && position) {
+  const talk = createMarker('talk', { anchor: jordan, label: 'Jordan wants to talk' })
+  const quest = createMarker('quest-available', { anchor: ela, label: 'Ela has a quest' })
+  const turnIn = createMarker('quest-turn-in', { anchor: sam, label: 'Turn in a quest to Sam' })
+
+  const resize = new ResizeObserver(() => {
+    talk.setAnchor(jordan)
+    quest.setAnchor(ela)
+    turnIn.setAnchor(sam)
+  })
+  resize.observe(game)
+
+  position.addEventListener('input', () => {
+    ela.style.transform = `translateX(${position.valueAsNumber}px)`
+    quest.setAnchor(ela)
+  })
+
+  let ready = false
+  document.querySelector('#change-marker')?.addEventListener('click', () => {
+    ready = !ready
+    quest.setKind(ready ? 'quest-turn-in' : 'quest-available', ready ? 'Turn in a quest to Ela' : 'Ela has a quest')
+  })
+}
 
 /** Reports unexpected failures while treating replaced dialogs as normal. */
 function run(task: Promise<unknown>): void {

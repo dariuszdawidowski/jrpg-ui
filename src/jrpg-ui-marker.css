@@ -1,0 +1,41 @@
+/* Passive pixel-art marker with a stepped tail. */
+.jrpg-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--jrpg-marker-size, 24px);
+  height: var(--jrpg-marker-size, 24px);
+  margin-top: calc(-1 * var(--jrpg-marker-gap, 10px));
+  background: var(--jrpg-marker-bg, var(--jrpg-bg));
+  color: var(--jrpg-marker-text, var(--jrpg-text));
+  box-shadow:
+    0 -2px var(--jrpg-marker-border, var(--jrpg-border)),
+    0 2px var(--jrpg-marker-border, var(--jrpg-border)),
+    -2px 0 var(--jrpg-marker-border, var(--jrpg-border)),
+    2px 0 var(--jrpg-marker-border, var(--jrpg-border));
+  font-size: var(--jrpg-marker-font-size, 16px);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.jrpg-marker[hidden] {
+  display: none;
+}
+
+.jrpg-marker[data-kind^='quest-'] {
+  color: var(--jrpg-marker-quest, var(--jrpg-accent));
+}
+
+.jrpg-marker::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 10px;
+  height: 6px;
+  transform: translateX(-50%);
+  background: var(--jrpg-marker-border, var(--jrpg-border));
+  clip-path: polygon(0 0, 100% 0, 100% 2px, 8px 2px, 8px 4px, 6px 4px, 6px 100%, 4px 100%, 4px 4px, 2px 4px, 2px 2px, 0 2px);
+}

@@ -53,6 +53,27 @@
         background: #2a2a4a;
       }
 
+      .marker-demo {
+        position: absolute;
+        top: 44%;
+        left: 10%;
+        width: 80%;
+      }
+
+      .marker-characters {
+        display: flex;
+        justify-content: space-around;
+      }
+
+      .marker-character {
+        padding: 8px;
+        background: #343453;
+      }
+
+      .marker-demo input {
+        width: 100%;
+      }
+
       .hint {
         position: absolute;
         right: 0;
@@ -72,7 +93,17 @@
         <button id="bubble-short" type="button">Bubble short</button>
         <button id="bubble-long" type="button">Bubble long</button>
         <button id="choices" type="button">Choices</button>
+        <button id="change-marker" type="button">Change quest marker</button>
       </div>
+      <section class="marker-demo" aria-label="Character markers">
+        <div class="marker-characters">
+          <div class="marker-character" id="marker-talk">Jordan</div>
+          <div class="marker-character" id="marker-quest">Ela</div>
+          <div class="marker-character" id="marker-turn-in">Sam</div>
+        </div>
+        <label for="marker-position">Move Ela</label>
+        <input id="marker-position" type="range" min="-24" max="24" value="0" />
+      </section>
       <p class="hint">Click, tap or press Enter / Space to advance</p>
     </main>
     <script type="module" src="./main.ts"></script>

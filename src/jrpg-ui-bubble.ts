@@ -12,20 +12,19 @@ import {
   getConfig,
   getLayer,
   registerInputTarget,
+  resolveAnchor,
   sendInput,
   unregisterInputTarget,
 } from './jrpg-ui'
-import type { Action } from './jrpg-ui'
+import type { Action, Anchor } from './jrpg-ui'
 
-/**
- * Point the bubble tail points at.
- * - { x, y }: CSS pixel coordinates relative to the UI layer (i.e. the game container)
- * - HTMLElement: the tail points at the element's top (or bottom) edge, horizontally centered
- */
-export type Anchor = HTMLElement | { x: number; y: number }
+export type { Anchor } from './jrpg-ui'
 
 export interface BubbleOptions {
-  /** Where the tail should point. Without it: a narrator bar at the bottom of the screen, no tail. */
+  /**
+   * The tail points at a CSS pixel coordinate or the center of the element's top or bottom edge.
+   * Omit for a narrator bar at the bottom of the screen without a tail.
+   */
   anchor?: Anchor
   /** Speaker name displayed above the text. */
   speaker?: string
@@ -66,19 +65,6 @@ const segmenter = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme'
 
 function splitGraphemes(text: string): string[] {
   return segmenter ? Array.from(segmenter.segment(text), (s) => s.segment) : Array.from(text)
-}
-
-function resolveAnchor(anchor: Anchor, layer: HTMLElement): { x: number; yTop: number; yBottom: number } {
-  if (!(anchor instanceof HTMLElement)) return { x: anchor.x, yTop: anchor.y, yBottom: anchor.y }
-  const r = anchor.getBoundingClientRect()
-  const l = layer.getBoundingClientRect()
-  // If the game container is scaled by a transform, convert back to the layer's CSS pixels.
-  const scale = layer.offsetWidth ? l.width / layer.offsetWidth : 1
-  return {
-    x: (r.left + r.width / 2 - l.left) / scale,
-    yTop: (r.top - l.top) / scale,
-    yBottom: (r.bottom - l.top) / scale,
-  }
 }
 
 // ─────────────────────────────────────────────────────────────────────
