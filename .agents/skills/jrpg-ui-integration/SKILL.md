@@ -1,13 +1,17 @@
 ---
-name: JRPG UI Integration
-description: Integrate the jrpg-ui widget library into an existing browser game or web project. Use when adding JRPG-style speech bubbles, typewriter dialogue, choice menus, dialogue input routing, or when wiring jrpg-ui into a game loop, canvas renderer, UI framework, scene system, or custom input.
+name: jrpg-ui-integration
+description: Integrate jrpg-ui into a browser game. Use for typewriter dialogue, choice panels, NPC markers, pixel-art 9-slice modal windows and buttons, or the game-loop, input, and scene lifecycle that connects these widgets to the host.
+metadata:
+  version: "0.2.0"
+  author: Dariusz Dawidowski
 ---
 
 # JRPG UI Integration
 
 Integrate `jrpg-ui` into a host project without rewriting its architecture. The
 library is a small, framework-agnostic DOM overlay: it renders HTML widgets above
-the game and exposes Promise-based APIs plus a shared input router.
+the game and exposes dialogue promises, marker and window handles, CSS-styled
+native buttons, and a shared input router.
 
 ## Working rules
 
@@ -22,9 +26,10 @@ the game and exposes Promise-based APIs plus a shared input router.
   jrpg-ui repository itself uses single quotes and no semicolons.
 - Do not copy `example/main.ts` into the host. Use it only as a behaviour
   reference.
-- Treat the installed type declarations as the source of truth. This skill
-  describes API version 0.2.0; if `node_modules/jrpg-ui/dist/index.d.ts` differs,
-  follow the declarations and report the difference.
+- This guide targets jrpg-ui **0.6.0**. Treat the installed `dist/index.d.ts`
+  and `dist/style.css` as the source of truth, especially for hosts pinned to an
+  older release. With a linked checkout, rebuild the library's `dist/` and
+  ensure the host dev server serves the updated JS and CSS.
 
 ## Non-negotiables
 
@@ -34,8 +39,8 @@ the game and exposes Promise-based APIs plus a shared input router.
   `position: relative; overflow: hidden`. The UI layer fills it with `inset: 0`.
 - Call `configure()` once during bootstrap, before the first widget is shown.
   Configuration is global, mutable, and shared by every widget.
-- Treat every dialog call as async. Handle `AbortError`; it is normal when a
-  dialog is replaced, a scene changes, or the user cancels.
+- Await `showBubble()` and `showChoices()` and handle expected aborts.
+  `createMarker()` and `showWindow()` return handles synchronously.
 - Block gameplay input while `isDialogVisible()` returns true. The library's
   keyboard and pointer listeners do not stop the host's listeners.
 
@@ -140,9 +145,11 @@ replacement, aborts, and cleanup ad hoc. A complete template is in
 
 ## Step 5 — Connect input
 
-The library installs document-level keyboard and pointer listeners on first
-use. Keyboard mappings are configurable; clicking/tapping anywhere (except over
-choices) sends `confirm`. Gamepad and on-screen controls must call `sendInput()`.
+Speech bubbles and choices install document-level keyboard and pointer listeners
+on first use. While a bubble has priority, pointer-down outside it can confirm;
+inside the bubble, a stationary pointer release confirms. Native scrolling,
+dragging, release outside the bubble, and pointer cancellation leave it open.
+Gamepad or custom dialogue controls can route actions through `sendInput()`.
 
 Gate the host's own input:
 
@@ -160,7 +167,9 @@ Details that commonly break integrations:
 - A bubble remains visible and registered after its Promise resolves. Call
   `hideBubble()` after the line if gameplay should resume. Otherwise
   `isDialogVisible()` stays true forever.
-- Choices take input priority over bubbles. With `cancelValue` omitted, Escape
+- Modal windows take input priority over choices, then bubbles. While a native
+  modal is open, its controls receive keyboard and pointer input directly.
+  With `cancelValue` omitted, Escape
   is not consumed by choices; do not let it open the game menu underneath.
 - The global pointerdown handler also fires for clicks on custom on-screen
   buttons. Either rely on it for `confirm`, or call `event.stopPropagation()` in
@@ -240,6 +249,34 @@ Concurrency rules:
 - A new choice panel rejects the previous one with `AbortError`.
 - If several gameplay systems can trigger dialogue, queue those triggers instead
   of firing them concurrently.
+- Commit gameplay effects after the required acknowledgment. Check the current
+  conversation identity and abort signal after each await, especially when a
+  bubble can resolve because it was replaced or hidden.
+- For touch choices, use `touchConfirmDelayMs` when quick taps need visible
+  feedback. The pointer release selects an enabled item; native list scrolling
+  can cancel the gesture. See the [API reference](references/api.md#showchoices).
+
+## Markers, modal windows, and buttons
+
+- **Character markers.** Use `createMarker()` with `talk` (`…`),
+  `quest-available` (`!`) or `quest-turn-in` (`?`). The host owns the quest
+  state, one handle per character, and the decision about visibility. Update
+  layer-local anchors after movement and camera updates. Hide with
+  `setAnchor(null)` and remove on scene teardown. Keep culling far enough
+  outside the screen for the full marker to pass the clipping edge.
+- **Modal windows.** Use `showWindow(content, { title, width, height })` for a
+  centered 9-slice window with native modal focus and a scrollable body. Retain
+  the handle for cleanup and observe `closed` for dismissal by any method.
+  Build subpages by updating its content. Use a distinct host pause state
+  when the world clock and simulation must stop for a menu.
+- **Buttons.** Add `jrpg-button` to a native `<button>`. Specify
+  `type="button"` for non-submit controls. Use the native `disabled` attribute
+  and an accessible name for icon-only buttons. Bind actions through `click`
+  so keyboard, mouse, and touch share the same behavior.
+
+See the [API reference](references/api.md) for handles and theme tokens, and
+[integration patterns](references/integration-patterns.md#host-owned-markers-and-modals)
+for lifecycle examples.
 
 ## Step 8 — Theme, fonts, and accessibility
 
@@ -254,7 +291,8 @@ Concurrency rules:
 - Load the pixel font with `@font-face` in the host application. jrpg-ui does
   not ship fonts. Verify the host language's diacritics (for Polish: ą, ć, ę,
   ł, ń, ó, ś, ź, ż) and use font sizes that are multiples of the pixel grid.
-- The accessible text is exposed once through a screen-reader-only node; visual
+- Provide an optional `avatar` URL on a speech bubble for a speaker portrait.
+  The accessible text is exposed once through a screen-reader-only node; visual
   characters are `aria-hidden`. Do not re-add per-character ARIA.
 - Text is rendered with `textContent`. There is no HTML/markup support. Use
   `\n` for line breaks and keep localization strings plain.
@@ -282,7 +320,7 @@ A detailed manual QA list is in `references/checklist.md`.
 ## References
 
 - `references/api.md` — exported functions, options, lifecycle, errors, CSS
-  classes, and design tokens.
+  classes, and design tokens for all widgets.
 - `references/integration-patterns.md` — adapter template, React wiring, canvas
   projection, gamepad, blips, and scene-abort patterns.
 - `references/checklist.md` — pre-flight and manual verification checklist.

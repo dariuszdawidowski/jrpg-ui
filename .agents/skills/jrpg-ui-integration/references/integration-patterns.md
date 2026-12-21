@@ -265,7 +265,7 @@ export interface Camera {
   x: number
   /** World coordinate at the canvas's top edge. */
   y: number
-  /** World units per canvas CSS pixel. */
+  /** Layer CSS pixels per world unit. */
   zoom: number
 }
 
@@ -298,11 +298,13 @@ const npcX = npc.x
 const npcY = npc.y - npc.height / 2
 await dialogue.say(npc.line, {
   speaker: npc.name,
-  anchor: worldToAnchor(npcX, npcY, camera, canvas, gameRoot),
+  anchor: worldToAnchor(npcX, npcY, camera, canvas, layer),
 })
 ```
 
-Adjust the formula if the renderer maps world units to canvas backing-store
+Here `layer` is the positioned layer element, or the game root when both
+share the same origin and CSS scale. Adjust the formula if the renderer maps
+world units to canvas backing-store
 pixels: convert to canvas CSS pixels first (divide by `devicePixelRatio` and any
 CSS scaling), then to layer-local pixels.
 
@@ -475,3 +477,72 @@ after choices rather than on DOM internals; the widget DOM is private.
 | Text is too big/small on a pixel font | Font size not on the pixel grid | Use multiples; load the font via `@font-face` |
 | Choice click ignored right after opening | `inputDelay` guard | Lower `inputDelay` or wait before clicking |
 | Escape closes an underlying menu while choices are open | No `cancelValue` | Supply `cancelValue` or gate the menu |
+
+## Host-owned markers and modals
+
+Create a marker once for each relevant actor, then update the same handle after
+the renderer has settled that frame's camera. The dialogue system or quest log
+decides which action is available. If several actions compete for one marker,
+a useful priority is quest turn-in, new quest, then talk.
+
+```ts
+import { createMarker } from 'jrpg-ui'
+import type { Anchor, MarkerKind } from 'jrpg-ui'
+
+function bindNpcMarker(initialLabel: string) {
+  const marker = createMarker('talk', { anchor: null, label: initialLabel })
+  let currentKind: MarkerKind = 'talk'
+  let currentLabel = initialLabel
+  return {
+    update(kind: MarkerKind | undefined, anchor: Anchor | null, label: string) {
+      if (kind && (kind !== currentKind || label !== currentLabel)) {
+        marker.setKind(kind, label)
+        currentKind = kind
+        currentLabel = label
+      }
+      marker.setAnchor(kind ? anchor : null)
+    },
+    dispose() {
+      marker.remove()
+    },
+  }
+}
+```
+
+In a render loop, update the kind and accessible label only when the NPC's
+interaction changes. Use `null` for absent or hidden actors and project canvas
+anchors into layer-local CSS pixels. Leave a culling margin that covers the
+marker frame, tail, and vertical gap so partially visible markers can slide
+past the viewport edge.
+
+For a pause menu, let the host decide whether a conversation blocks opening.
+Use one window handle and replace its contents to switch sections.
+
+```ts
+import { isDialogVisible, showWindow } from 'jrpg-ui'
+import type { WindowHandle } from 'jrpg-ui'
+
+let pauseMenu: WindowHandle | undefined
+
+function openPauseMenu() {
+  if (pauseMenu || isDialogVisible()) return
+
+  const resume = document.createElement('button')
+  resume.type = 'button'
+  resume.className = 'jrpg-button'
+  resume.textContent = 'Resume'
+  const opened = showWindow(resume, { title: 'Pause', width: 360, height: 240 })
+  pauseMenu = opened
+  resume.focus()
+  resume.addEventListener('click', opened.close)
+  void opened.closed.then(() => {
+    if (pauseMenu === opened) pauseMenu = undefined
+  })
+}
+```
+
+Use the pause handle in the host loop to stop world simulation and game time
+while continuing to poll menu input and render the paused scene. Reset the frame
+timestamp when resuming so the simulation does not catch up through the pause.
+Call `close()` on teardown. Native Escape closes the modal, so intercept it
+while handling menu subpages if Escape needs to return one level first.

@@ -1,6 +1,6 @@
-# jrpg-ui API reference (0.2.0)
+# jrpg-ui API reference (library 0.6.0)
 
-Framework-agnostic DOM widgets for JRPG dialogue. Everything is browser-only ESM.
+Framework-agnostic DOM widgets for browser games. Everything is browser-only ESM.
 The public entry point exports:
 
 ```ts
@@ -10,10 +10,15 @@ export { hideBubble, showBubble } from './jrpg-ui-bubble'
 export type { Anchor, BubbleOptions } from './jrpg-ui-bubble'
 export { showChoices } from './jrpg-ui-choices'
 export type { Choice, ChoicesOptions } from './jrpg-ui-choices'
+export { createMarker } from './jrpg-ui-marker'
+export type { Marker, MarkerKind, MarkerOptions } from './jrpg-ui-marker'
+export { showWindow } from './jrpg-ui-window'
+export type { WindowHandle, WindowOptions } from './jrpg-ui-window'
 ```
 
 The global configuration is shared by all widgets. There is exactly one active
-bubble and one active choice panel per page.
+bubble, one active choice panel, and one active modal window at most per page.
+Markers are independent and several may be visible.
 
 ---
 
@@ -53,9 +58,6 @@ configure({
 
 `Action` is `'confirm' | 'cancel' | 'up' | 'down'`.
 
-Configuration is not validated. Invalid CSS selectors or roots fail later when
-the layer is created.
-
 ---
 
 ## showBubble()
@@ -74,6 +76,7 @@ until `hideBubble()` is called or another bubble replaces it.
 | --- | --- | --- | --- |
 | `anchor` | `Anchor` | none | Tail target. Without it the bubble becomes a narrator bar at the bottom. |
 | `speaker` | `string` | none | Speaker name above the text. |
+| `avatar` | `string` | none | Decorative portrait URL. A failed image is removed and the line remains usable. |
 | `cps` | `number` | `configure().cps` | Per-bubble typing speed. |
 | `waitForInput` | `boolean` | `true` | `true`: resolve after typing **and** confirmation. `false`: resolve as soon as typing finishes. |
 | `onChar` | `(char: string, index: number) => void` | none | Called for each revealed non-whitespace character. Does not fire while skipping. |
@@ -84,8 +87,9 @@ until `hideBubble()` is called or another bubble replaces it.
 
 Behaviour:
 
-- **Typing**: grapheme-aware (`Intl.Segmenter` when available). The first
-  `confirm` while typing reveals the whole line; the next `confirm` resolves.
+- **Typing**: grapheme-aware (`Intl.Segmenter` when available). Confirm pages
+  down when revealed text reaches the lower edge and more content remains.
+  Otherwise it completes typing or acknowledges the fully read line.
   Hold-repeat for confirm/cancel is ignored to avoid skipping lines.
 - **Timing**: `cps <= 0` or non-finite `cps` shows text instantly. Pauses are
   skipped between repeated punctuation and before closing quotes/brackets. After
@@ -93,6 +97,8 @@ Behaviour:
 - **Text**: plain text only (`textContent`), `\n` preserved, long text scrolls
   inside the bubble. A blinking down arrow appears only when content remains
   below the visible area; `up`/`down` scroll it when it overflows.
+- **Pointer**: inside a bubble, confirm happens on stationary release. Dragging,
+  native scrolling, releasing outside, and pointer cancellation leave it open.
 - **Anchoring**: a DOM anchor points the tail at the element's top edge, or its
   bottom edge when there is not enough room above. Element rects are converted
   back into layer CSS pixels when the layer is transform-scaled.
@@ -148,6 +154,7 @@ interface Choice<T> {
 | `initialIndex` | `number` | `0` | Initially selected index, clamped. If disabled, moves to the next enabled option. |
 | `cancelValue` | `T` | absent | When the key is present, `cancel`/Escape resolves with this value. When absent, cancellation is disabled. |
 | `inputDelay` | `number` | `configure().inputDelay` | Confirmation and clicks are ignored for this many ms after opening. Navigation still works. |
+| `touchConfirmDelayMs` | `number` | `0` | Keeps the selected option visible after a quick touch release. A hold of at least this duration confirms on release immediately. |
 | `signal` | `AbortSignal` | none | Aborting removes the panel and rejects with `AbortError`. |
 | `root` | `HTMLElement` | `configure().root` or `<body>` | Layer override for this call. |
 
@@ -164,6 +171,57 @@ Behaviour:
 - On settle or abort the panel is removed, input unregisters, and previous focus
   is restored.
 - Choices do **not** hide a bubble. Hide it first to avoid overlap.
+- Touch highlights on press, tracks enabled items under the finger, and commits
+  on release over an enabled item. Release outside, scrolling, and cancellation
+  do not commit. Abort or replacement clears pending touch feedback immediately.
+
+---
+
+## createMarker()
+
+```ts
+function createMarker(kind: MarkerKind, options: MarkerOptions): Marker
+
+type MarkerKind = 'talk' | 'quest-available' | 'quest-turn-in'
+```
+
+`options.anchor` accepts an `Anchor` or `null` to start hidden. An element
+anchors to its top center. A point uses untransformed layer-local CSS pixels.
+Optional `label` supplies an accessible label and `root` overrides the
+configured layer container. Symbols are `…`, `!` and `?`, respectively.
+
+Use `setKind(kind, label?)` to update the indicator,
+`setAnchor(anchor)` after host position changes, `setAnchor(null)` to hide,
+and `remove()` for permanent cleanup. Markers do not intercept pointer events
+and do not register with the dialogue input router.
+
+## showWindow()
+
+```ts
+function showWindow(content: HTMLElement, options: WindowOptions): WindowHandle
+```
+
+`title` is visible and supplies the accessible name. `width` and `height`
+are finite positive outer dimensions in CSS pixels. The window is capped at
+the viewport's safe area and its content scrolls. Optional `closeLabel`
+defaults to `Close`; optional `root` selects the layer for theme inheritance.
+The native `<dialog>` appears in the browser's top layer. The supplied content
+element is moved into it.
+
+The handle exposes `close()` and `closed: Promise<void>`. The close button,
+native Escape, `sendInput('cancel')`, or programmatic closure all resolve
+`closed`. A new modal closes the previous one. There is no drag or resize
+gesture. Invalid dimensions throw a `RangeError`.
+
+## 9-slice button
+
+```html
+<button type="button" class="jrpg-button">Items</button>
+```
+
+JRPG-UI styles native hover, active, focus-visible and disabled states. Size
+the button with CSS or let the label determine its width. The default minimum
+target is 44 × 44 CSS pixels. This widget has no JavaScript constructor.
 
 ---
 
@@ -173,7 +231,7 @@ Behaviour:
 function isDialogVisible(): boolean
 ```
 
-Returns true while a bubble or choice panel is registered. A bubble remains
+Returns true while a bubble, choice panel, or modal window is registered. A bubble remains
 registered after its Promise resolves while it is still on screen, so
 `isDialogVisible()` stays true until `hideBubble()` or replacement. Use it to
 block gameplay input/update.
@@ -186,9 +244,9 @@ block gameplay input/update.
 function sendInput(action: Action): boolean
 ```
 
-Routes an abstract action to the active widget. Choices take priority over
-bubbles. Returns true if the action was consumed. Use it for gamepads, on-screen
-controls, and automated tests.
+Routes an abstract action to the active widget, with modal windows ahead of
+choices and bubbles. Returns true if the action was consumed. A modal consumes
+`cancel`; generic modal contents need host-specific gamepad navigation.
 
 ```ts
 if (padConfirmPressed && !padConfirmHeld) sendInput('confirm')
@@ -220,8 +278,7 @@ Load the compiled default theme once:
 import 'jrpg-ui/style.css'
 ```
 
-It contains the shared layer/tokens, bubble styles, and choice styles in cascade
-order.
+It contains shared layer/tokens, bubble, choice, marker, modal, and button rules.
 
 ### Classes
 
@@ -237,10 +294,14 @@ order.
   .jrpg-choices                     answer panel (--bottom-right | --bottom-left | --bottom-center | --center)
     .jrpg-list                        scrollable listbox
       .jrpg-choice                    option (.jrpg-selected, .jrpg-disabled)
+  .jrpg-marker                      passive character marker (data-kind sets the variant)
+  .jrpg-window                      native modal with header, close button and scrolling body
+.jrpg-button                        native 9-slice button, usable inside or outside the layer
 ```
 
 The layer is `position: absolute; inset: 0; pointer-events: none`. Choice panels
-opt back into pointer events; scrollable bubble text does too.
+and speech bubbles opt back into pointer events. Native modals also capture
+pointer input and make the rest of the document inert.
 
 ### Design tokens
 
@@ -275,6 +336,16 @@ stylesheet order.
 `--jrpg-gap` is both the visual gap and the tail height; JS reads the bubble's
 computed `margin-bottom` to position it. Keep the CSS and JS in sync by changing
 the token, not the margins.
+
+Widget-specific overrides:
+
+- Marker: `--jrpg-marker-size`, `--jrpg-marker-gap`, `--jrpg-marker-font-size`,
+  `--jrpg-marker-bg`, `--jrpg-marker-border`, `--jrpg-marker-text`,
+  `--jrpg-marker-quest`.
+- Modal: `--jrpg-window-backdrop` and `--jrpg-window-frame` (7-pixel slices).
+- Button: `--jrpg-button-bg`, `--jrpg-button-hover-bg`, `--jrpg-button-active-bg`,
+  `--jrpg-button-text`, `--jrpg-button-focus`, and `--jrpg-button-frame`
+  (4-pixel slices, transparent center).
 
 ### Styling strategies
 

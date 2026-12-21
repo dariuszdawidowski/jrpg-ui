@@ -23,8 +23,8 @@ host, and record anything intentionally skipped.
 ## Dialog behaviour
 
 - [ ] A short line types and waits for confirmation.
-- [ ] Confirmation while typing reveals the whole line; the next confirmation
-      settles the Promise.
+- [ ] Confirmation while typing reveals the whole line for short text. For long
+      text, confirmation pages through revealed content before acknowledgment.
 - [ ] Holding confirm does not skip several lines.
 - [ ] A line with `waitForInput: false` resolves after typing and still needs an
       explicit `hideBubble()`.
@@ -53,6 +53,8 @@ host, and record anything intentionally skipped.
       branch does not apply game effects.
 - [ ] Focus returns to the previous element after settling.
 - [ ] Scrolling works when the list is taller than the layer.
+- [ ] Touch release outside an enabled option or native panning does not
+      confirm. A configured quick-tap delay is cancelled by scene teardown.
 
 ## Input integration
 
@@ -88,13 +90,29 @@ host, and record anything intentionally skipped.
 - [ ] The UI is readable on desktop and mobile.
 - [ ] Notches, rounded corners, and gesture bars are respected via safe areas.
 - [ ] `viewport-fit=cover` is set in the host document if the game is full-screen.
-- [ ] The layer does not block canvas clicks except over choice panels and
-      scrollable bubble text.
+- [ ] The layer passes input to the canvas outside widgets. Speech bubbles
+      confirm on stationary release, choices own their gestures, and a native
+      modal makes background content inert.
 - [ ] Reduced-motion preference disables the blinking arrow animation.
 - [ ] Screen readers get the full line once, not one character per node.
 - [ ] Text remains readable in high-contrast/forced-colors modes or has a
       deliberate fallback.
 - [ ] Choice panels have at least a 44 px touch target at the default UI unit.
+
+## Character markers, modal windows, and buttons
+
+- [ ] Markers reflect the host interaction state and follow camera and actor
+      movement, including near the viewport edge. They pass input through,
+      stay out of dialogue routing, and are removed on scene teardown.
+- [ ] The modal keeps the specified starting dimensions on a roomy viewport,
+      remains within safe areas on smaller screens, and scrolls inside its frame.
+- [ ] The modal takes focus and closes through Escape, its close button, and
+      host cleanup. Replacing it settles the old handle without clearing the new
+      host state.
+- [ ] A pause menu stops the intended world systems and resumes without
+      advancing the simulation by the time spent paused.
+- [ ] Native 9-slice buttons have visible focus, meaningful labels, working
+      disabled states, and a readable frame at different content widths.
 
 ## Edge cases
 
